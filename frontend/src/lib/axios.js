@@ -1,42 +1,4 @@
-// =============================================================================
-// MOCK AXIOS CLIENT
-// -----------------------------------------------------------------------------
-// This is a temporary mock that returns sample data from utils/mockData.js so the
-// app runs without a backend. When you're ready to wire up the real backend,
-// REPLACE THE ENTIRE CONTENTS OF THIS FILE with the real axios client below,
-// and DELETE utils/mockData.js.
-//
-// --- REAL AXIOS CLIENT (paste this when backend is ready) ---
-//
-// import axios from 'axios';
-//
-// const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-//
-// const api = axios.create({ baseURL: API_URL });
-//
-// api.interceptors.request.use((config) => {
-//     const token = localStorage.getItem('token');
-//     if (token) {
-//         config.headers.Authorization = `Bearer ${token}`;
-//     }
-//     return config;
-// });
-//
-// api.interceptors.response.use(
-//     (res) => res,
-//     (err) => {
-//         if (err.response?.status === 401 && window.location.pathname !== '/login') {
-//             localStorage.removeItem('token');
-//             window.location.href = '/login';
-//         }
-//         return Promise.reject(err);
-//     }
-// );
-//
-// export default api;
-//
-// =============================================================================
-
+import axios from 'axios';
 import {
     mockUser,
     mockCategories,
@@ -49,11 +11,25 @@ import {
     mockInsightGenerators,
     mockBudgetAnalyses,
     mockTransactionAnalysis,
-} from '../utils/mockData.js'
+} from '../utils/mockData.js';
 
-const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
-let nextId = 1000;
+const realAxios = axios.create({
+    baseURL: API_URL,
+    timeout: 5000,
+});
+
+realAxios.interceptors.request.use((config) => {
+    const token = localStorage.getItem('token');
+    if (token && token !== 'mock-token') {
+        config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+});
+
+// Mock Fallback Helpers
+let nextId = 2000;
 const newId = () => nextId++;
 
 const filterTransactions = (params = {}) => {
@@ -76,20 +52,18 @@ const filterTransactions = (params = {}) => {
     return result.slice(0, limit);
 };
 
-const generateInsight = (type) => ({
+const generateMockInsight = (type) => ({
     id: newId(),
-    insight_type: type,
+    insight_type: type || 'monthly_summary',
     period_start: null,
     period_end: null,
     content_json: mockInsightGenerators[type] || mockInsightGenerators.monthly_summary,
     created_at: new Date().toISOString(),
 });
 
-const api = {
+const mockFallback = {
     get: async (url, config = {}) => {
-        await delay();
         const params = config.params || {};
-
         if (url === '/auth/me') return { data: mockUser };
         if (url === '/categories') return { data: mockCategories };
         if (url === '/transactions') return { data: filterTransactions(params) };
@@ -104,13 +78,10 @@ const api = {
             const txn = mockTransactions.find((t) => t.id === parseInt(txnIdMatch[1], 10));
             return { data: txn || null };
         }
-
         return { data: null };
     },
 
     post: async (url, body = {}) => {
-        await delay();
-
         if (url === '/auth/login') {
             const token = 'mock-token';
             localStorage.setItem('token', token);
@@ -139,7 +110,7 @@ const api = {
         if (url === '/transactions') return { data: { id: newId(), ...body } };
         if (url === '/categories') return { data: { id: newId(), is_default: false, ...body } };
         if (url === '/budgets') return { data: { id: newId(), ...body } };
-        if (url === '/insights/generate') return { data: generateInsight(body.type) };
+        if (url === '/insights/generate') return { data: generateMockInsight(body.type) };
         if (url === '/transactions/analyze') return { data: mockTransactionAnalysis };
         if (url === '/budgets/analyze') return { data: { analyses: mockBudgetAnalyses } };
 
@@ -147,15 +118,56 @@ const api = {
     },
 
     put: async (url, body = {}) => {
-        await delay();
         const idMatch = url.match(/\/(\d+)$/);
         const id = idMatch ? parseInt(idMatch[1], 10) : newId();
         return { data: { id, ...body } };
     },
 
     delete: async () => {
-        await delay();
         return { data: { message: 'Deleted' } };
+    },
+};
+
+const api = {
+    get: async (url, config) => {
+        try {
+            return await realAxios.get(url, config);
+        } catch (err) {
+            if (!err.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNREFUSED') {
+                return mockFallback.get(url, config);
+            }
+            throw err;
+        }
+    },
+    post: async (url, body, config) => {
+        try {
+            return await realAxios.post(url, body, config);
+        } catch (err) {
+            if (!err.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNREFUSED') {
+                return mockFallback.post(url, body);
+            }
+            throw err;
+        }
+    },
+    put: async (url, body, config) => {
+        try {
+            return await realAxios.put(url, body, config);
+        } catch (err) {
+            if (!err.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNREFUSED') {
+                return mockFallback.put(url, body);
+            }
+            throw err;
+        }
+    },
+    delete: async (url, config) => {
+        try {
+            return await realAxios.delete(url, config);
+        } catch (err) {
+            if (!err.response || err.code === 'ERR_NETWORK' || err.code === 'ECONNREFUSED') {
+                return mockFallback.delete(url, config);
+            }
+            throw err;
+        }
     },
 };
 
