@@ -3,6 +3,7 @@ export const API_PATHS = {
         REGISTER: '/auth/register',
         LOGIN: '/auth/login',
         ME: '/auth/me',
+        SEED_DEMO: '/auth/seed-demo',
     },
     CATEGORIES: {
         LIST: '/categories',

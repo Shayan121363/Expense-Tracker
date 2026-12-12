@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowRight, Target } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Wallet, TrendingUp, TrendingDown, PiggyBank, ArrowRight, Target, Sparkles, Plus } from 'lucide-react';
 import api from '../lib/axios.js';
 import { API_PATHS } from '../utils/apiPaths.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -20,30 +21,49 @@ const Dashboard = () => {
     const [recent, setRecent] = useState([]);
     const [budgets, setBudgets] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [seeding, setSeeding] = useState(false);
+
+    const loadDashboard = useCallback(async () => {
+        try {
+            const [s, t, b, r, bd] = await Promise.all([
+                api.get(API_PATHS.DASHBOARD.SUMMARY),
+                api.get(API_PATHS.DASHBOARD.MONTHLY_TREND),
+                api.get(API_PATHS.DASHBOARD.CATEGORY_BREAKDOWN),
+                api.get(API_PATHS.TRANSACTIONS.LIST, { params: { limit: 5 } }),
+                api.get(API_PATHS.BUDGETS.LIST),
+            ]);
+            setSummary(s.data);
+            setTrend(t.data);
+            setBreakdown(b.data);
+            setRecent(r.data);
+            setBudgets(bd.data);
+        } catch (err) {
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
-        const load = async () => {
-            try {
-                const [s, t, b, r, bd] = await Promise.all([
-                    api.get(API_PATHS.DASHBOARD.SUMMARY),
-                    api.get(API_PATHS.DASHBOARD.MONTHLY_TREND),
-                    api.get(API_PATHS.DASHBOARD.CATEGORY_BREAKDOWN),
-                    api.get(API_PATHS.TRANSACTIONS.LIST, { params: { limit: 5 } }),
-                    api.get(API_PATHS.BUDGETS.LIST),
-                ]);
-                setSummary(s.data);
-                setTrend(t.data);
-                setBreakdown(b.data);
-                setRecent(r.data);
-                setBudgets(bd.data);
-            } catch (err) {
-                console.error(err);
-            } finally {
-                setLoading(false);
+        loadDashboard();
+    }, [loadDashboard]);
+
+    const handleLoadSampleData = async () => {
+        setSeeding(true);
+        try {
+            const { data } = await api.post(API_PATHS.AUTH.SEED_DEMO);
+            if (data?.seeded) {
+                toast.success('Sample transactions and budgets loaded!');
+            } else {
+                toast('Your account already has transactions.');
             }
-        };
-        load();
-    }, []);
+            await loadDashboard();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not load sample data');
+        } finally {
+            setSeeding(false);
+        }
+    };
 
     const totalSpent = budgets.reduce((sum, b) => sum + parseFloat(b.spent), 0);
     const totalBudget = budgets.reduce((sum, b) => sum + parseFloat(b.amount), 0);
@@ -64,6 +84,35 @@ const Dashboard = () => {
                 <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
                 <p className="text-sm text-slate-500 mt-1.5">An overview of your finances this month</p>
             </div>
+
+            {recent.length === 0 && trend.length === 0 && (
+                <div className="bg-linear-to-r from-violet-50 to-indigo-50 border border-violet-200/70 rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h2 className="text-lg font-bold text-slate-900">Welcome! Your account is ready</h2>
+                        <p className="text-sm text-slate-600 mt-1">
+                            Add your first transaction to start tracking, or load sample data to explore charts, budgets, and AI insights.
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                        <Link
+                            to="/transactions"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+                        >
+                            <Plus size={16} />
+                            Add Transaction
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={handleLoadSampleData}
+                            disabled={seeding}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                            {seeding ? <Spinner size="sm" /> : <Sparkles size={16} />}
+                            {seeding ? 'Loading...' : 'Load Sample Data'}
+                        </button>
+                    </div>
+                </div>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <KpiCard

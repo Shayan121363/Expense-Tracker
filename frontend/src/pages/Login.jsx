@@ -91,6 +91,26 @@ const Login = () => {
                                     'Login'
                                 )}
                             </button>
+
+                            <button
+                                type="button"
+                                disabled={loading}
+                                onClick={async () => {
+                                    setLoading(true);
+                                    try {
+                                        await login('demo@example.com', 'demo123');
+                                        toast.success('Signed in with demo account!');
+                                        navigate('/');
+                                    } catch (err) {
+                                        toast.error(err.response?.data?.message || 'Demo login failed');
+                                    } finally {
+                                        setLoading(false);
+                                    }
+                                }}
+                                className="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3.5 rounded-2xl transition text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                Try Demo Account
+                            </button>
                         </form>
 
                         <p className="text-center mt-8 text-sm text-slate-500">

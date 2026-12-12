@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
 import { defaultCategories } from "../utils/defaultCategories.js";
+import { seedUserDemoData } from "../utils/seedUserDemoData.js";
 
 const signToken = (userID) =>
   jwt.sign({ userID }, process.env.JWT_SECRET, {
@@ -155,5 +156,24 @@ export const getMe = async (req, res) => {
     res.status(500).json({
       message: "Server error",
     });
+  }
+};
+
+export const seedDemoData = async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await seedUserDemoData(client, req.userID);
+    await client.query("COMMIT");
+
+    res.json(result);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("SeedDemoData error:", error);
+    res.status(500).json({
+      message: "Failed to load sample data",
+    });
+  } finally {
+    client.release();
   }
 };
