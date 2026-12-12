@@ -13,7 +13,9 @@ import {
     mockTransactionAnalysis,
 } from '../utils/mockData.js';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+const API_URL =
+    import.meta.env.VITE_API_URL ||
+    (import.meta.env.PROD ? '/api' : 'http://localhost:8000/api');
 
 const realAxios = axios.create({
     baseURL: API_URL,
